@@ -16,20 +16,12 @@
   };
 
   outputs = { self, nixpkgs, utils, ... }@inputs:
-  rec {
-    overlay = final: prev: let
-      system = final.stdenv.hostPlatform.system;
-      darwinOptions = final.lib.optionalAttrs final.stdenv.isDarwin {
-        buildInputs = with final.darwin.apple_sdk.frameworks; [
-          SystemConfiguration
-          CoreServices
-        ];
-      };
-    in
+  {
+    overlays.default = final: prev:
     {
       deploy-rs = {
 
-        deploy-rs = final.rustPlatform.buildRustPackage (darwinOptions // {
+        deploy-rs = final.rustPlatform.buildRustPackage {
           pname = "deploy-rs";
           version = "0.1.0";
 
@@ -42,11 +34,12 @@
           ];
 
           cargoLock.lockFile = ./Cargo.lock;
-	  meta = {
-	    description = "A Simple multi-profile Nix-flake deploy tool"; 
+
+          meta = {
+            description = "A Simple multi-profile Nix-flake deploy tool"; 
             mainProgram = "deploy";
-	  };
-        });
+          };
+        };
 
         lib = rec {
 
@@ -151,7 +144,6 @@
         };
       };
     };
-    overlays.default = overlay;
   } //
     utils.lib.eachSystem (utils.lib.defaultSystems ++ ["aarch64-darwin"]) (system:
       let
@@ -166,22 +158,20 @@
         };
       in
       {
-        defaultPackage = self.packages."${system}".deploy-rs;
         packages.default = self.packages."${system}".deploy-rs;
         packages.deploy-rs = pkgs.deploy-rs.deploy-rs;
 
-        defaultApp = self.apps."${system}".deploy-rs;
         apps.default = self.apps."${system}".deploy-rs;
         apps.deploy-rs = {
           type = "app";
           program = "${self.packages."${system}".default}/bin/deploy";
         };
 
-        devShell = pkgs.mkShell {
+        devShells.default = pkgs.mkShell {
           inputsFrom = [ self.packages.${system}.deploy-rs ];
           RUST_SRC_PATH = "${pkgs.rust.packages.stable.rustPlatform.rustLibSrc}";
           buildInputs = with pkgs; [
-            nixUnstable
+            nix
             cargo
             rustc
             rust-analyzer
